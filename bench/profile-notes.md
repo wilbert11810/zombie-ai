@@ -1,0 +1,118 @@
+# Profiling notes (Phase 1, before any optimisation)
+
+Measured in December 2026 on the original June 2025 code. The game itself is
+private (it uses the COS30002 starter framework), so the in-game numbers below
+come from a local copy and can't be rerun from this repo. The single-call
+numbers can: they use `bench/grid.py` and `astar/original.py` only.
+
+Machine: Windows 11, Intel 12th-gen laptop CPU (Family 6 Model 154),
+Python 3.11.1, pyglet 2.1.19.
+
+## 1. The grid
+
+The game makes one node per pixel of its 900 x 650 window: **585,000 nodes**.
+Five barricade sprites at scale 0.05 are each **204 x 204 px**, measured from
+the running game. A node is unwalkable if it lies inside one (edges included):
+**181,281 unwalkable, 403,719 walkable**.
+
+`bench/grid.py` rebuilds this without pyglet. Checked against the running game
+two ways: the unwalkable count matches, and a SHA-256 of the sorted list of
+unwalkable cells is identical (`7ec92fd3...cfffc7f`), so the two grids agree
+cell for cell, not just in total.
+
+## 2. One A* call on the rebuilt grid
+
+`time.perf_counter()`, median of 5 runs, no profiler attached.
+
+| Route | Path length | Median |
+|---|---|---|
+| Building the two score tables alone | - | 218 ms |
+| Short: (50,50) to (55,55) | 10 | 219 ms |
+| Medium: (50,50) to (250,450) | 600 | 473 ms |
+| Long: (0,0) to (899,649) | 1,548 | 2,079 ms |
+| Goal inside a barricade: (50,50) to (400,400) | None | 2,212 ms |
+
+What cProfile shows inside those calls:
+
+- **Score tables (review finding 1): confirmed, and the biggest fixed cost.**
+  `g_score` and `f_score` each get 585,000 entries on every call, about 120 ms
+  each. For the short route that is essentially the whole 219 ms.
+- **`PriorityQueue` (finding 4): confirmed.** On the long route, `put` and `get`
+  account for about half the profiled search time, most of it lock
+  acquire/release and `notify`, not the heap itself (`heappop` is ~0.25 s of
+  ~1.5 s inside `get`).
+- **Closed set (finding 3): probably little to gain.** On both long routes every
+  popped node was popped exactly once (pops = 403,719 = walkable cells for the
+  no-path case). With unit costs and a consistent heuristic, stale entries
+  barely occur here. Expect a small change at most; the benchmark will say.
+- **No path = search everything.** A goal inside a barricade can't be reached,
+  so A* expands all 403,719 walkable cells before returning `None`.
+- **Why long routes explore so much.** The corner-to-corner route expands
+  396,369 of 403,719 walkable cells. With a Manhattan heuristic on an open
+  grid, almost every cell in the bounding box has the same f, and ties are
+  broken by smallest `(x, y)`, so A* explores nearly all of them. Changing the
+  tie-break would be much faster but returns *different* shortest paths, which
+  breaks the "identical to the original" rule. Out of scope for Phase 3;
+  possible separate experiment, checked against BFS only.
+
+## 3. The game, profiled
+
+`python -m cProfile` via a wrapper that ends the pyglet loop after 60 s so the
+profile saves cleanly. Timings in this section include cProfile overhead.
+
+### Run 1: default game (5 zombies), unseeded
+
+No zombie spotted the soldier.
+
+- `a_star` ran **2 times**, both from the soldier planning its own route
+  (`agent.py` `update_goal`), **4.04 s** total: about 2 s each, i.e. two
+  visible ~2-second freezes.
+- Building the grid at startup (`World.create_grid`): **8.7 s** before the
+  window appears.
+
+### Run 2: 15 extra zombies (same as pressing A 15 times), `random.seed(2026)`
+
+- `a_star` ran **27 times, 10.6 s in total**:
+  - 25 from zombies spotting the soldier (`handle_state_transitions`),
+    6.5 s, about **260 ms per call**, one game hitch each;
+  - 2 from the soldier's own route planning, 4.1 s.
+- Game logic (`Game.update`) took 18.5 s over 2,955 frames; **A* was 57% of
+  it**. The rest of the 60 s is mostly pyglet waiting for the next frame and
+  drawing.
+- Grid build at startup: 8.5 s.
+
+### Call frequency (review finding 7): not the problem
+
+The code reads as if chasing zombies might re-plan every frame. They don't:
+25 spotting calls in 2,955 frames. A zombie that spots the soldier plans once,
+sets every zombie to `chase`, and on the next frame the `else` branch of
+`handle_state_transitions` puts it back to `patrol` unless it is already in
+attack range (`handle_chase_behavior` ran only 25 times). So the cost is
+**per call, not call count**: each spot costs ~260 ms because of the score
+tables, and each soldier re-route ~2 s because of search plus queue overhead.
+The optional "re-plan only when the target moves cell" change from the plan is
+not needed. (The chase lasting one frame looks like a gameplay bug of its own;
+noted, not in scope.)
+
+## 4. Changes made to the private game copy for profiling
+
+Neither is published; both stay in `game/` (gitignored).
+
+1. `graphics.py` line 6: `from zombie_ai.sample.vector2d import Vector2D` ->
+   `from vector2d import Vector2D`, so it runs from its own folder.
+2. `agent.py` line 327, `avoid_obstacle`: added the same `in self.world.grid`
+   guard that line 316 already has. Without it, a zombie turning away from a
+   barricade near the right or top edge looks up an off-map cell
+   (e.g. `(907, 513)`) and the game crashes with `KeyError`. Rare with 5
+   zombies; with 20 it crashed on the second frame. No pathfinding change.
+
+## 5. What this means for Phase 3
+
+Order of expected impact, to be confirmed by the benchmark:
+
+1. Lazy `g_score`, drop `f_score`: removes ~220 ms from every call. Largest
+   win for short routes, which is what zombies ask for.
+2. `heapq` instead of `PriorityQueue`: roughly halves search overhead on long
+   routes.
+3. Single walkability check, append + reverse in path rebuild: small.
+4. Closed set: likely near zero on this grid.
