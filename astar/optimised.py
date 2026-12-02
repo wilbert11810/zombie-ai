@@ -1,16 +1,16 @@
-from queue import PriorityQueue
+import heapq
 
 
 def a_star(start, goal, grid):
-    open_set = PriorityQueue()
+    open_set = []
     start_tuple = (int(start.x), int(start.y))
     goal_tuple = (int(goal.x), int(goal.y))
-    open_set.put((0, start_tuple))
+    heapq.heappush(open_set, (0, start_tuple))
     came_from = {}
     g_score = {start_tuple: 0}
 
-    while not open_set.empty():
-        _, current = open_set.get()
+    while open_set:
+        _, current = heapq.heappop(open_set)
 
         if current == goal_tuple:
             return reconstruct_path(came_from, current, grid)
@@ -23,7 +23,7 @@ def a_star(start, goal, grid):
             if tentative_g < g_score.get(neighbor, float('inf')):
                 came_from[neighbor] = current
                 g_score[neighbor] = tentative_g
-                open_set.put((tentative_g + heuristic(neighbor, goal_tuple), neighbor))
+                heapq.heappush(open_set, (tentative_g + heuristic(neighbor, goal_tuple), neighbor))
 
     return None
 
