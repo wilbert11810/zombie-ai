@@ -14,14 +14,14 @@ Grid: 900 x 650 (585,000 cells)
 Routes: 120, seed 2026, 0 unreachable pairs redrawn; 13 short (<= 200 steps), 55 medium (<= 600), 52 long  
 Timing: `time.perf_counter()`, 1 warm-up call, median of 5 runs per route, original and candidate alternated  
 Checks: 120/120 identical, 120/120 shortest, 120/120 valid steps, **PASSED**  
-Run time: 16.3 min
+Run time: 11.0 min
 
 | Routes | n | Original median | Candidate median | Original p95 | Candidate p95 | Speed-up (median) |
 |---|---|---|---|---|---|---|
-| All routes | 120 | 465.4 ms | 117.3 ms | 2,874.2 ms | 2,458.1 ms | 3.97x |
-| Short | 13 | 221.8 ms | 2.2 ms | 585.6 ms | 82.3 ms | 98.65x |
-| Medium | 55 | 380.9 ms | 8.0 ms | 913.7 ms | 464.2 ms | 47.43x |
-| Long | 52 | 887.1 ms | 605.6 ms | 3,707.9 ms | 3,182.3 ms | 1.46x |
+| All routes | 120 | 310.4 ms | 80.0 ms | 1,742.5 ms | 1,415.1 ms | 3.88x |
+| Short | 13 | 201.4 ms | 1.3 ms | 264.6 ms | 27.4 ms | 158.78x |
+| Medium | 55 | 218.0 ms | 4.2 ms | 507.6 ms | 242.4 ms | 51.67x |
+| Long | 52 | 755.2 ms | 536.9 ms | 1,990.5 ms | 1,610.0 ms | 1.41x |
 <!-- latest:end -->
 
 ## Step by step
@@ -33,4 +33,5 @@ Each row is a full run recorded with `--label`, one per optimisation commit.
 |---|---|---|---|---|---|---|---|
 | Baseline: original vs itself | `astar/original.py` | 313.5 ms | 320.3 ms | 1,747.3 ms | 1,748.1 ms | 0.98x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
 | 1. Lazy g_score, drop f_score | `astar/optimised.py` | 465.4 ms | 117.3 ms | 2,874.2 ms | 2,458.1 ms | 3.97x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
+| 2. Closed set (tried, not kept) | `astar/optimised.py` | 310.4 ms | 80.0 ms | 1,742.5 ms | 1,415.1 ms | 3.88x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
 <!-- steps:end -->

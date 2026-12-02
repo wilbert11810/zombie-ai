@@ -13,6 +13,10 @@ Usage:
   python bench/benchmark.py --routes 20 --checks-only   # quick check, no timing
   python bench/benchmark.py --label "Lazy g_score"   # also record a row in the
                                                      # step-by-step table
+  python bench/benchmark.py --baseline old.py --candidate new.py
+                       # head-to-head of any two versions, e.g. one step
+                       # against the previous one; prints only, doesn't
+                       # touch results.md
 """
 import argparse
 import importlib.util
@@ -103,6 +107,10 @@ def os_name():
     return f"{platform.system()} {platform.release()}"
 
 
+def display_name(path):
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
+
+
 def ms(seconds):
     return f"{seconds * 1000:,.1f} ms"
 
@@ -117,11 +125,17 @@ def main():
     ap.add_argument("--checks-only", action="store_true",
                     help="no timing, don't write results.md")
     ap.add_argument("--label", help="add/replace this row in the step table")
+    ap.add_argument("--baseline", default="original",
+                    help="what to compare against (default: original). Anything "
+                         "else prints results only and leaves results.md alone")
     args = ap.parse_args()
 
-    original, _ = load("original")
+    original, base_path = load(args.baseline)
     candidate, cand_path = load(args.candidate)
-    cand_name = cand_path.relative_to(ROOT).as_posix() if cand_path.is_relative_to(ROOT) else cand_path.name
+    base_name, cand_name = display_name(base_path), display_name(cand_path)
+    write = base_name == "astar/original.py" and not args.checks_only
+    if args.label and not write:
+        ap.error("--label needs a timed run against the original")
 
     t_start = time.perf_counter()
     grid = build_grid()
@@ -132,7 +146,7 @@ def main():
     print(f"Grid {WIDTH} x {HEIGHT}, {len(routes)} routes (seed {SEED}, "
           f"{redrawn} unreachable redrawn): {mix['short']} short, "
           f"{mix['medium']} medium, {mix['long']} long")
-    print(f"original vs {cand_name}" + ("  [checks only]" if args.checks_only else
+    print(f"{base_name} vs {cand_name}" + ("  [checks only]" if args.checks_only else
                                         f"  [1 warm-up + median of {args.runs}]"))
 
     identical = shortest = valid = 0
@@ -177,12 +191,17 @@ def main():
         print(f"  ... and {len(failures) - 10} more")
 
     if not args.checks_only:
+        args.base_name = base_name
         report = build_report(args, cand_name, routes, redrawn, mix, t_orig,
                               t_cand, bands, checks, failures,
                               time.perf_counter() - t_start)
         print(report["console"])
-        write_results(report, args.label)
-        print(f"wrote {RESULTS.relative_to(ROOT).as_posix()}")
+        if write:
+            write_results(report, args.label)
+            print(f"wrote {RESULTS.relative_to(ROOT).as_posix()}")
+        else:
+            print(report["table"])
+            print("(baseline is not the original: results.md not written)")
 
     if failures:
         print(f"FAILED: {len(failures)} of {n} routes")
@@ -202,7 +221,7 @@ def build_report(args, cand_name, routes, redrawn, mix, t_orig, t_cand, bands,
             rows.append((b.capitalize(), len(idx), [t_orig[i] for i in idx],
                          [t_cand[i] for i in idx]))
 
-    table = ["| Routes | n | Original median | Candidate median | Original p95 "
+    table = ["| Routes | n | Baseline median | Candidate median | Baseline p95 "
              "| Candidate p95 | Speed-up (median) |",
              "|---|---|---|---|---|---|---|"]
     for name, count, o, c in rows:
@@ -212,7 +231,7 @@ def build_report(args, cand_name, routes, redrawn, mix, t_orig, t_cand, bands,
 
     verdict = "PASSED" if not failures else f"FAILED ({len(failures)} routes)"
     latest = "\n".join([
-        f"Candidate: `{cand_name}` against `astar/original.py`  ",
+        f"Candidate: `{cand_name}` against `{args.base_name}` (baseline)  ",
         f"Date: {time.strftime('%Y-%m-%d')}  ",
         f"Machine: {os_name()}, "
         f"{platform.processor() or platform.machine()}  ",
@@ -222,7 +241,7 @@ def build_report(args, cand_name, routes, redrawn, mix, t_orig, t_cand, bands,
         f"{mix['short']} short (<= {SHORT_MAX} steps), {mix['medium']} medium "
         f"(<= {MEDIUM_MAX}), {mix['long']} long  ",
         f"Timing: `time.perf_counter()`, 1 warm-up call, median of {args.runs} "
-        f"runs per route, original and candidate alternated  ",
+        f"runs per route, baseline and candidate alternated  ",
         f"Checks: {checks}, **{verdict}**  ",
         f"Run time: {elapsed / 60:.1f} min",
         "",
@@ -233,7 +252,8 @@ def build_report(args, cand_name, routes, redrawn, mix, t_orig, t_cand, bands,
                 f"{checks} |") if args.label else None
     console = (f"median {ms(med_o)} -> {ms(med_c)} ({speedup:.2f}x), "
                f"p95 {ms(p95(t_orig))} -> {ms(p95(t_cand))}")
-    return {"latest": latest, "step_row": step_row, "console": console}
+    return {"latest": latest, "step_row": step_row, "console": console,
+            "table": "\n".join(table)}
 
 
 LATEST = ("<!-- latest:start -->", "<!-- latest:end -->")

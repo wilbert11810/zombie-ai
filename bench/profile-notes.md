@@ -41,10 +41,22 @@ What cProfile shows inside those calls:
   account for about half the profiled search time, most of it lock
   acquire/release and `notify`, not the heap itself (`heappop` is ~0.25 s of
   ~1.5 s inside `get`).
-- **Closed set (finding 3): probably little to gain.** On both long routes every
-  popped node was popped exactly once (pops = 403,719 = walkable cells for the
-  no-path case). With unit costs and a consistent heuristic, stale entries
-  barely occur here. Expect a small change at most; the benchmark will say.
+- **Closed set (finding 3): first guess was wrong.** On the two long routes
+  profiled here, every node was popped exactly once, and I concluded stale
+  entries barely occur. Counting on all 120 benchmark routes
+  (`python bench/count_stale_pops.py`) says otherwise: **1,047,850 of
+  8,439,192 pops (12%) are stale**, all in 24 routes, and **all 24 detour
+  round a barricade**. Inside those routes 20% of pops are stale, up to 49%
+  on the worst one. They are also the big searches (median ~254,000 pops vs
+  ~4,500 for the rest).
+
+  Why: a consistent heuristic guarantees a tile's score is best when it is
+  first *popped*, not when it is first *pushed*. Round an obstacle A* reaches
+  a tile from one side with a worse score, then from the other side with a
+  better one, and pushes it twice. The old entry pops later and the tile is
+  expanded again for nothing. On open ground this doesn't happen, which is
+  why the two routes profiled first showed none. Lesson: two routes were not
+  enough to generalise from.
 - **No path = search everything.** A goal inside a barricade can't be reached,
   so A* expands all 403,719 walkable cells before returning `None`.
 - **Why long routes explore so much.** The corner-to-corner route expands
@@ -114,5 +126,42 @@ Order of expected impact, to be confirmed by the benchmark:
    win for short routes, which is what zombies ask for.
 2. `heapq` instead of `PriorityQueue`: roughly halves search overhead on long
    routes.
-3. Single walkability check, append + reverse in path rebuild: small.
-4. Closed set: likely near zero on this grid.
+3. Closed set: skips the 12% of pops that are stale, all on routes that
+   detour round barricades, so it should help long routes and p95 more than
+   the median. (Originally listed as "likely near zero"; corrected after
+   counting, see section 2.)
+4. Single walkability check, append + reverse in path rebuild: small.
+
+## 6. Phase 3: the closed set, measured and not kept
+
+The step table in `results.md` compares each step with the original, and the
+machine's speed varied between runs (the original's median was 465 ms in the
+step 1 run and 310 ms in the step 2 run). So the closed set's own effect was
+measured head-to-head, step 1 code against step 2 code, alternated on the same
+120 routes in one run:
+
+```
+git show 180227f:astar/optimised.py > step1.py
+python bench/benchmark.py --baseline step1.py --candidate optimised
+```
+
+| Routes | Step 1 (no closed set) | Step 2 (closed set) | Change |
+|---|---|---|---|
+| Short | 1.8 ms | 1.9 ms | 0.96x |
+| Medium | 8.1 ms | 7.9 ms | 1.03x |
+| Long | 994.6 ms | 1,049.7 ms | 0.95x |
+| All | 127.8 ms | 133.2 ms | 0.96x |
+
+120/120 identical, shortest and valid. The machine was slow during this run
+too, so read it as **no gain, possibly slightly slower**. Not kept.
+
+Why, despite 12% of pops being stale: the closed set only skips the cheap part
+of a stale pop, the neighbour loop where every comparison fails and nothing
+is pushed. The expensive part, `PriorityQueue.get()` with its locks, still
+happens, because a tile has to leave the queue before we know it's stale. And
+the closed set adds a set lookup and insert to every one of ~8.4 million pops,
+not just the ~1 million stale ones. Counting wasted work showed it existed;
+only timing showed that removing it costs about as much as it saves.
+
+To revisit after the `heapq` step: once pops are cheap, the neighbour loop is
+a larger share of a stale pop, so the trade may change.
