@@ -1,0 +1,7 @@
+# Private: the full game as submitted (contains COS30002 framework code). Never commit.
+game/
+
+.venv/
+__pycache__/
+*.pyc
+*.prof
