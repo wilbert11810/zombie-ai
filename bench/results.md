@@ -6,7 +6,7 @@ hand. Every number here comes from a run of that script.
 ## Latest run
 
 <!-- latest:start -->
-Candidate: `astar/original.py` against `astar/original.py`  
+Candidate: `astar/optimised.py` against `astar/original.py`  
 Date: 2026-12-02  
 Machine: Windows 11 (build 26200), Intel64 Family 6 Model 154 Stepping 3, GenuineIntel  
 Python: 3.11.1  
@@ -14,14 +14,14 @@ Grid: 900 x 650 (585,000 cells)
 Routes: 120, seed 2026, 0 unreachable pairs redrawn; 13 short (<= 200 steps), 55 medium (<= 600), 52 long  
 Timing: `time.perf_counter()`, 1 warm-up call, median of 5 runs per route, original and candidate alternated  
 Checks: 120/120 identical, 120/120 shortest, 120/120 valid steps, **PASSED**  
-Run time: 13.7 min
+Run time: 16.3 min
 
 | Routes | n | Original median | Candidate median | Original p95 | Candidate p95 | Speed-up (median) |
 |---|---|---|---|---|---|---|
-| All routes | 120 | 313.5 ms | 320.3 ms | 1,747.3 ms | 1,748.1 ms | 0.98x |
-| Short | 13 | 203.0 ms | 206.3 ms | 256.1 ms | 255.0 ms | 0.98x |
-| Medium | 55 | 215.5 ms | 220.7 ms | 482.9 ms | 494.9 ms | 0.98x |
-| Long | 52 | 744.5 ms | 742.1 ms | 1,917.6 ms | 1,950.7 ms | 1.00x |
+| All routes | 120 | 465.4 ms | 117.3 ms | 2,874.2 ms | 2,458.1 ms | 3.97x |
+| Short | 13 | 221.8 ms | 2.2 ms | 585.6 ms | 82.3 ms | 98.65x |
+| Medium | 55 | 380.9 ms | 8.0 ms | 913.7 ms | 464.2 ms | 47.43x |
+| Long | 52 | 887.1 ms | 605.6 ms | 3,707.9 ms | 3,182.3 ms | 1.46x |
 <!-- latest:end -->
 
 ## Step by step
@@ -32,4 +32,5 @@ Each row is a full run recorded with `--label`, one per optimisation commit.
 | Step | Candidate | Original median | Candidate median | Original p95 | Candidate p95 | Speed-up (median) | Checks |
 |---|---|---|---|---|---|---|---|
 | Baseline: original vs itself | `astar/original.py` | 313.5 ms | 320.3 ms | 1,747.3 ms | 1,748.1 ms | 0.98x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
+| 1. Lazy g_score, drop f_score | `astar/optimised.py` | 465.4 ms | 117.3 ms | 2,874.2 ms | 2,458.1 ms | 3.97x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
 <!-- steps:end -->
