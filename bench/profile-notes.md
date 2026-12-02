@@ -165,3 +165,42 @@ only timing showed that removing it costs about as much as it saves.
 
 To revisit after the `heapq` step: once pops are cheap, the neighbour loop is
 a larger share of a stale pop, so the trade may change.
+
+**Revisited after `heapq` (step 3).** Same head-to-head, step 3 code against
+step 3 plus the closed set (`continue` on a tile already expanded):
+
+| Routes | Step 3 | Step 3 + closed set | Change |
+|---|---|---|---|
+| Short | 1.3 ms | 1.2 ms | 1.05x |
+| Medium | 3.4 ms | 3.5 ms | 0.98x |
+| Long | 586.2 ms | 574.2 ms | 1.02x |
+| Long p95 | 2,447.7 ms | 2,337.4 ms | 1.05x |
+| All | 90.1 ms | 96.8 ms | 0.93x |
+
+120/120 identical, shortest and valid. With cheap pops the trade moved from
+slightly negative to roughly neutral (long routes +2%, slowest routes +5%,
+both at or near noise). Still not worth keeping.
+
+## 7. What `heapq` gained on its own
+
+Step 1 code against step 3 code, alternated in one run:
+
+```
+git show 180227f:astar/optimised.py > step1.py
+python bench/benchmark.py --baseline step1.py --candidate optimised
+```
+
+| Routes | Step 1 (PriorityQueue) | Step 3 (heapq) | Speed-up |
+|---|---|---|---|
+| Short | 3.4 ms | 1.6 ms | 2.16x |
+| Medium | 11.8 ms | 7.0 ms | 1.69x |
+| Long | 1,313.2 ms | 768.8 ms | 1.71x |
+| All | 188.9 ms | 110.8 ms | 1.70x |
+
+120/120 identical, shortest and valid. The machine was slow during this run
+(step 1 long routes ~540-600 ms in other runs), so the milliseconds are
+inflated; the ratio is fair because both versions alternated.
+
+About 1.7x at every route length, as expected from overhead paid per queue
+operation: unlike step 1, which removed a fixed cost per call and so helped
+short routes most, this one scales with the amount of search.
