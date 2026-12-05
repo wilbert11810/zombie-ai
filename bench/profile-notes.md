@@ -204,3 +204,35 @@ inflated; the ratio is fair because both versions alternated.
 About 1.7x at every route length, as expected from overhead paid per queue
 operation: unlike step 1, which removed a fixed cost per call and so helped
 short routes most, this one scales with the amount of search.
+
+## 8. What the step 4 clean-ups gained on their own
+
+Step 3 code against step 4 code, alternated in one run:
+
+```
+git show 8b01fb6:astar/optimised.py > step3.py
+git show e037262:astar/optimised.py > step4.py
+python bench/benchmark.py --baseline step3.py --candidate step4.py
+```
+
+| Routes | Step 3 | Step 4 | Speed-up |
+|---|---|---|---|
+| Short | 1.0 ms | 0.8 ms | 1.29x |
+| Medium | 4.3 ms | 3.9 ms | 1.10x |
+| Long | 414.0 ms | 388.4 ms | 1.07x |
+| Long p95 | 2,274.7 ms | 2,110.4 ms | 1.08x |
+| All | 74.1 ms | 66.9 ms | 1.11x |
+
+120/120 identical, shortest and valid. About 10% overall, almost all of it
+from dropping the second walkability check, which looked up
+`grid[neighbor]["walkable"]` for every neighbour of every popped tile even
+though `get_neighbors` had already filtered them. The path rebuild change
+(`append` + one `reverse` instead of `insert(0)`) is too small to see: the
+rebuild runs once per call and is a fast memory move, next to hundreds of
+milliseconds of search. The short-route figure rests on 13 routes and a
+0.2 ms difference, so read it loosely.
+
+This also corrects the step table in `results.md`: step 4's row (6.89x) is
+well above step 3's (5.83x), but only about 11% of that is step 4. The rest
+is the machine running faster during that run (the original's median was
+309 ms there, 481 ms in the step 3 run).
