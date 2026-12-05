@@ -13,12 +13,9 @@ def a_star(start, goal, grid):
         _, current = heapq.heappop(open_set)
 
         if current == goal_tuple:
-            return reconstruct_path(came_from, current, grid)
+            return reconstruct_path(came_from, current)
 
         for neighbor in get_neighbors(current, grid):
-            if not grid[neighbor]["walkable"]:
-                continue
-
             tentative_g = g_score[current] + 1
             if tentative_g < g_score.get(neighbor, float('inf')):
                 came_from[neighbor] = current
@@ -33,12 +30,12 @@ def heuristic(node, goal):
     return abs(node[0] - goal[0]) + abs(node[1] - goal[1])
 
 
-def reconstruct_path(came_from, current, grid):
+def reconstruct_path(came_from, current):
     path = []
     while current in came_from:
-        if grid[current]["walkable"]:
-            path.insert(0, current)
+        path.append(current)
         current = came_from[current]
+    path.reverse()
     return path
 
 
