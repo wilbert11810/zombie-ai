@@ -7,21 +7,21 @@ hand. Every number here comes from a run of that script.
 
 <!-- latest:start -->
 Candidate: `astar/optimised.py` against `astar/original.py` (baseline)  
-Date: 2026-12-05  
+Date: 2026-12-06  
 Machine: Windows 11 (build 26200), Intel64 Family 6 Model 154 Stepping 3, GenuineIntel  
 Python: 3.11.1  
 Grid: 900 x 650 (585,000 cells)  
 Routes: 120, seed 2026, 0 unreachable pairs redrawn; 13 short (<= 200 steps), 55 medium (<= 600), 52 long  
 Timing: `time.perf_counter()`, 1 warm-up call, median of 5 runs per route, baseline and candidate alternated  
 Checks: 120/120 identical, 120/120 shortest, 120/120 valid steps, **PASSED**  
-Run time: 9.6 min
+Run time: 9.8 min
 
 | Routes | n | Baseline median | Candidate median | Baseline p95 | Candidate p95 | Speed-up (median) |
 |---|---|---|---|---|---|---|
-| All routes | 120 | 309.3 ms | 44.9 ms | 1,768.8 ms | 922.5 ms | 6.89x |
-| Short | 13 | 201.2 ms | 0.7 ms | 253.5 ms | 15.3 ms | 293.63x |
-| Medium | 55 | 223.4 ms | 2.4 ms | 500.9 ms | 165.7 ms | 93.95x |
-| Long | 52 | 756.7 ms | 309.7 ms | 1,955.4 ms | 1,019.1 ms | 2.44x |
+| All routes | 120 | 327.9 ms | 45.8 ms | 1,778.3 ms | 909.5 ms | 7.17x |
+| Short | 13 | 207.5 ms | 0.7 ms | 262.1 ms | 15.7 ms | 296.28x |
+| Medium | 55 | 222.8 ms | 2.3 ms | 512.2 ms | 167.1 ms | 96.84x |
+| Long | 52 | 785.7 ms | 320.0 ms | 1,979.7 ms | 1,029.1 ms | 2.46x |
 <!-- latest:end -->
 
 ## Step by step
@@ -36,4 +36,5 @@ Each row is a full run recorded with `--label`, one per optimisation commit.
 | 2. Closed set (tried, not kept) | `astar/optimised.py` | 310.4 ms | 80.0 ms | 1,742.5 ms | 1,415.1 ms | 3.88x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
 | 3. heapq instead of PriorityQueue | `astar/optimised.py` | 481.2 ms | 82.6 ms | 2,917.1 ms | 1,573.6 ms | 5.83x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
 | 4. Clean-ups: single walkable check, append + reverse | `astar/optimised.py` | 309.3 ms | 44.9 ms | 1,768.8 ms | 922.5 ms | 6.89x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
+| Final: clean run (plugged in, Best performance) | `astar/optimised.py` | 327.9 ms | 45.8 ms | 1,778.3 ms | 909.5 ms | 7.17x | 120/120 identical, 120/120 shortest, 120/120 valid steps |
 <!-- steps:end -->
