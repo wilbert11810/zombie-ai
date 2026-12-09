@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: pytest -v
+
+      # Correctness only: identical to the original, BFS-shortest, valid steps
+      # on 20 seeded routes. No timing here; shared CI machines are too noisy,
+      # so speed numbers only come from local runs recorded in bench/results.md.
+      - name: Benchmark checks (20 routes, no timing)
+        run: python bench/benchmark.py --routes 20 --checks-only
