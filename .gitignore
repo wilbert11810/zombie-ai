@@ -5,3 +5,4 @@ game/
 __pycache__/
 *.pyc
 *.prof
+.pytest_cache/
